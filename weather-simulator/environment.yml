@@ -1,0 +1,14 @@
+# Weather simulator server environment (conda).
+#   ./setup_env.sh conda                      or by hand:
+#   conda env create -f environment.yml
+#   conda activate weather_sim
+#   python server.py --host 0.0.0.0 --port 8000
+# Same packages as the venv option (requirements.txt).
+name: weather_sim
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -r requirements.txt

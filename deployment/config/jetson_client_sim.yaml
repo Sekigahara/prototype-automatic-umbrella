@@ -1,0 +1,32 @@
+# Jetson client <-> weather simulator: data acquisition settings.
+# Used by run_jetson_client_sim.py (pass another file with --config).
+# Relative paths are resolved against the deployment/ folder.
+
+simulator:
+  base_url: http://127.0.0.1:8000     # weather-simulator/server.py
+  health_endpoint: /api/health        # server status, connected simulator pages
+  state_endpoint: /api/state          # latest weather reading (404 until a page has sent one)
+  timeout_s: 2.0                      # per HTTP request
+
+acquisition:
+  interval_s: 1.0                     # fetch the latest reading this often
+  max_ticks: null                     # stop after this many fetches; null = run until Ctrl+C
+  stale_after_s: 10.0                 # warn when the simulated time has not moved for this long
+  expected_step_s: 60                 # simulated seconds between two consecutive readings
+  jump_after_s: 3600                  # a forward step longer than this is a clock change, not missed readings
+
+retry:                                # when the simulator cannot be reached
+  initial_delay_s: 1.0
+  max_delay_s: 10.0
+  backoff_factor: 2.0
+
+logging:
+  level: INFO                         # DEBUG also prints the raw JSON of every reading
+  show_every_tick: true               # false: print only new simulated minutes and events
+  color: auto                         # auto | always | never
+  timestamp_format: "%H:%M:%S"
+
+record:
+  enabled: false                      # save every fetched reading to CSV
+  path: logs/jetson_client_sim.csv
+  append: false                       # false: start a new file each run

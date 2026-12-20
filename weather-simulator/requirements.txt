@@ -1,0 +1,7 @@
+# Weather simulator server (server.py). Needs Python >= 3.11 (3.12 recommended).
+# Create the env with ./setup_env.sh venv  or  ./setup_env.sh conda  (environment.yml uses this file too).
+# Server only. The pipeline keeps its own env (weather_env, deployment/requirements.txt);
+# the build tools in smart-canopy/tools/ (KMA data, fonts) also run in weather_env.
+fastapi==0.168.3
+uvicorn[standard]==0.58.0   # adds httptools (fast HTTP parser), watchfiles (--reload), websockets support
+websockets==17.4

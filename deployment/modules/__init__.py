@@ -1,6 +1,12 @@
-"""Self-contained umbrella runtime: sensor data loading, real-time inference,
-and a simulated Shelly 2PM Gen4 (fake_shelly.py) for testing without hardware.
+"""Jetson client runtime: fetch weather readings from a source (the weather simulator for now)
+and hand them to sinks (terminal, CSV; later preprocessing, inference and the motor)."""
+from .config import ClientConfig, ConfigError
+from .pipeline import AcquisitionPipeline
+from .reading import ReadingError, WeatherReading
+from .sinks import ConsoleReporter, CsvRecorder, ReadingSink
+from .sources import SimulatorSource, SourceUnavailable, WeatherSource
 
-Run from the ``deployment/`` directory, e.g. ``python -m modules.inference``.
-Needs numpy and pandas; pythermalcomfort only when UTCI is not given.
-"""
+__all__ = [
+    "ClientConfig", "ConfigError", "AcquisitionPipeline", "ReadingError", "WeatherReading",
+    "ConsoleReporter", "CsvRecorder", "ReadingSink", "SimulatorSource", "SourceUnavailable", "WeatherSource",
+]

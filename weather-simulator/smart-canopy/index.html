@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>날씨 시뮬레이터</title>
+<meta name="claude:search" content="KMA AWS 1분 관측 자료로 만든 날씨 시뮬레이터입니다. 월(계절)과 시각을 정하고 비, 호우, 폭염, 열대야, 영하, 건조, 강풍 같은 날씨 상황을 고르면 그 달·시각의 평년 날씨에서 출발해 실제 관측 사례의 패턴대로 기온·습도·풍속·강우가 변하고, 거리의 캐노피 쉼터 일러스트가 비와 강풍에 반응합니다. 16:9 화면용 대시보드와 일러스트, 시뮬레이션 방법 설명 화면을 갖췄습니다.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+
+  <!-- 상단 -->
+  <header id="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18 L24 9 L42 18 Z" fill="#d5674a"/><rect x="8" y="18" width="3" height="22" fill="#4b5058"/><rect x="37" y="18" width="3" height="22" fill="#4b5058"/><rect x="14" y="30" width="20" height="3" rx="1" fill="#b9824f"/></svg>
+      <div><div class="title" data-i18n="app.title"></div><div class="subtitle" data-i18n="app.subtitle"></div></div>
+    </div>
+    <div class="badges">
+      <span class="badge sim"><i class="dot"></i><span data-i18n="badge.sim"></span></span>
+      <span class="badge" id="badgeLive" hidden></span>
+      <span class="badge" id="badgePlay"></span>
+      <button class="badge langbtn" id="btnLang" type="button"></button>
+    </div>
+  </header>
+
+  <!-- 건축 장면 -->
+  <section id="scene">
+    <svg id="world" viewBox="0 0 1240 800" preserveAspectRatio="none"></svg>
+    <canvas id="fx"></canvas>
+    <svg id="lights" viewBox="0 0 1240 800" preserveAspectRatio="none"></svg>
+    <div class="scene-chip" id="sceneChip"></div>
+    <div class="light-chip" id="lightChip"></div>
+    <div class="sim-chip"><i class="dot"></i><span data-i18n="badge.simShort"></span></div>
+    <div id="caption"><span id="captionText"></span></div>
+    <div id="pauseVeil" class="veil"><span data-i18n="pause.text"></span></div>
+  </section>
+
+  <!-- 정보 패널 -->
+  <aside id="panel">
+    <div class="p-scene">
+      <div class="p-scene-txt">
+        <div class="p-label" data-i18n="panel.current"></div>
+        <div class="p-scene-name" id="pSceneName"></div>
+        <div class="p-scene-sub" id="pSceneSub"></div>
+      </div>
+      <!-- 모의 시각: 월(계절) · 시각 · 시간 흐름 — KMA 관측 통계의 기준 -->
+      <div class="clock" id="ckBox">
+        <div class="ck-row">
+          <button class="ck-btn" id="btnMonPrev" type="button" aria-label="previous month">‹</button>
+          <span class="ck-val"><b id="ckMonth"></b><i id="ckSeason"></i></span>
+          <button class="ck-btn" id="btnMonNext" type="button" aria-label="next month">›</button>
+        </div>
+        <div class="ck-row">
+          <button class="ck-btn" id="btnHourPrev" type="button" aria-label="previous hour">‹</button>
+          <span class="ck-val"><b id="ckTime"></b></span>
+          <button class="ck-btn" id="btnHourNext" type="button" aria-label="next hour">›</button>
+          <button class="ck-flow" id="btnFlow" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-key" id="kCard">
+      <div class="k-head"><span id="kLabel"></span><span class="k-tag" data-i18n="metric.simTag"></span></div>
+      <div class="k-value"><span id="kValue"></span><span id="kUnit"></span></div>
+      <div class="k-bar"><div class="k-fill" id="kFill"></div><div class="k-mark" id="kMark1"><span></span></div><div class="k-mark" id="kMark2"><span></span></div></div>
+      <div class="k-foot"><span class="k-status" id="kStatus"></span><span class="k-thr" id="kThr"></span></div>
+    </div>
+
+    <div class="card p-reason" id="rCard">
+      <div class="p-label" data-i18n="panel.reason"></div>
+      <div class="r-main" id="rMain"></div>
+      <div class="r-sub" id="rSub"></div>
+      <ol class="r-flow">
+        <li id="f1"><span data-i18n="flow.weather"></span></li>
+        <li id="f2"><span data-i18n="flow.decide"></span></li>
+        <li id="f3"><span id="f3label"></span></li>
+      </ol>
+    </div>
+
+    <div class="p-metrics">
+      <div class="m" id="cRain"><span data-i18n="metric.rain"></span><b id="mRain"></b></div>
+      <div class="m" id="cTemp"><span data-i18n="metric.temp"></span><b id="mTemp"></b></div>
+      <div class="m" id="cRh"><span data-i18n="metric.rh"></span><b id="mRh"></b></div>
+      <div class="m" id="cDev"><span data-i18n="metric.devShort"></span><b id="mDev"></b></div>
+      <div class="m" id="cWind"><span data-i18n="metric.wind"></span><b id="mWind"></b></div>
+      <div class="m" id="cLux"><span data-i18n="metric.luxShort"></span><b id="mLux"></b></div>
+    </div>
+    <div class="p-note" data-i18n="note.simAll"></div>
+
+    <div class="card p-dev">
+      <div class="drow">
+        <span class="dl"><svg id="dCanopyIcon" class="cicon" viewBox="0 0 40 24"><path class="cf" d="M4 6 H36 L39 16 H1 Z"/><rect x="4" y="3" width="32" height="4" rx="2"/></svg><span data-i18n="dev.canopy"></span></span>
+        <b id="dCanopy"></b>
+      </div>
+      <div class="drow">
+        <span class="dl"><svg class="cicon lamp" viewBox="0 0 40 24"><path d="M12 14 L16 6 H24 L28 14 Z"/><ellipse cx="20" cy="16" rx="7" ry="2.5"/></svg><span data-i18n="dev.light"></span></span>
+        <b id="dLight"></b>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 조작 -->
+  <footer id="controls">
+    <div class="grp scenes">
+      <div class="glabel" data-i18n="grp.scenes"></div>
+      <div class="gbtns">
+        <button class="sbtn rain" data-situ="rain" type="button">
+          <svg viewBox="0 0 48 48"><path d="M14 24a9 9 0 0 1 1-18 12 12 0 0 1 22 4 7 7 0 0 1-1 14Z" fill="currentColor" opacity=".9"/><path d="M18 31l-2 5M28 31l-2 5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          <span class="sl"><b data-i18n="btn.rain"></b><small></small></span><span class="key">1</span><i class="prog"></i>
+        </button>
+        <button class="sbtn heavy" data-situ="heavy" type="button">
+          <svg viewBox="0 0 48 48"><path d="M14 22a9 9 0 0 1 1-18 12 12 0 0 1 22 4 7 7 0 0 1-1 14Z" fill="currentColor"/><path d="M13 28l-3 8M21 28l-3 8M29 28l-3 8M37 28l-3 8M17 39l-2 5M25 39l-2 5M33 39l-2 5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          <span class="sl"><b data-i18n="btn.heavy"></b><small></small></span><span class="key">2</span><i class="prog"></i>
+        </button>
+        <button class="sbtn heatwave" data-situ="heatwave" type="button">
+          <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="9" fill="currentColor"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.5 10.5l4 4M33.5 33.5l4 4M10.5 37.5l4-4M33.5 14.5l4-4"/></g></svg>
+          <span class="sl"><b data-i18n="btn.heatwave"></b><small></small></span><span class="key">3</span><i class="prog"></i>
+        </button>
+        <button class="sbtn tropical" data-situ="tropical" type="button">
+          <svg viewBox="0 0 48 48"><path d="M26 6a16 16 0 1 0 14 24A13 13 0 0 1 26 6Z" fill="currentColor"/><rect x="33" y="24" width="7" height="16" rx="3.5" fill="#fff" stroke="currentColor" stroke-width="2.5"/><circle cx="36.5" cy="40" r="5" fill="currentColor"/></svg>
+          <span class="sl"><b data-i18n="btn.tropical"></b><small></small></span><span class="key">4</span><i class="prog"></i>
+        </button>
+        <button class="sbtn freezing" data-situ="freezing" type="button">
+          <svg viewBox="0 0 48 48"><rect x="19" y="5" width="10" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="37" r="7" fill="currentColor"/><path d="M24 37V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M34 12h8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          <span class="sl"><b data-i18n="btn.freezing"></b><small></small></span><span class="key">5</span><i class="prog"></i>
+        </button>
+        <button class="sbtn dry" data-situ="dry" type="button">
+          <svg viewBox="0 0 48 48"><path d="M24 5C18 15 11 22 11 30a13 13 0 0 0 26 0c0-8-7-15-13-25Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 42L40 10" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
+          <span class="sl"><b data-i18n="btn.dry"></b><small></small></span><span class="key">6</span><i class="prog"></i>
+        </button>
+        <button class="sbtn windy" data-situ="windy" type="button">
+          <svg viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="M5 18h24a6 6 0 1 0-6-6"/><path d="M5 26h33a6 6 0 1 1-6 6"/><path d="M5 34h14"/></g></svg>
+          <span class="sl"><b data-i18n="btn.windy"></b><small></small></span><span class="key">7</span><i class="prog"></i>
+        </button>
+      </div>
+    </div>
+    <div class="grp light">
+      <div class="glabel" data-i18n="grp.light"></div>
+      <div class="gbtns">
+        <button class="lbtn" id="btnDark" type="button"><svg viewBox="0 0 48 48"><path d="M30 6a18 18 0 1 0 12 30A16 16 0 0 1 30 6Z" fill="currentColor"/></svg><span data-i18n="btn.dark"></span></button>
+        <button class="lbtn" id="btnBright" type="button"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="8" fill="currentColor"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M24 6v5M24 37v5M6 24h5M37 24h5"/></g></svg><span data-i18n="btn.bright"></span></button>
+      </div>
+    </div>
+    <div class="grp sys">
+      <div class="seg"><button id="btnManual" type="button" data-i18n="btn.manual"></button><button id="btnAuto" type="button" data-i18n="btn.auto"></button></div>
+      <div class="sysbtns">
+        <button id="btnReset" type="button"><span data-i18n="btn.reset"></span></button>
+        <button id="btnPause" type="button"><span></span></button>
+        <button id="btnFull" type="button"><span data-i18n="btn.fullscreen"></span></button>
+        <button id="btnPrinciple" type="button"><span data-i18n="btn.principle"></span></button>
+        <button id="btnSettings" type="button"><span data-i18n="btn.settings"></span></button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 작동 원리 -->
+  <div id="principle" class="overlay" hidden>
+    <div class="ov-head"><h2 data-i18n="pr.heading"></h2><span class="badge sim"><i class="dot"></i><span data-i18n="badge.sim"></span></span><button id="btnPrincipleBack" type="button" class="ovbtn" data-i18n="btn.back"></button></div>
+    <div id="principleBody"></div>
+  </div>
+
+  <!-- 설정 -->
+  <div id="settings" class="overlay modal" hidden>
+    <div class="sheet">
+      <div class="ov-head"><h2 data-i18n="set.title"></h2></div>
+      <div id="settingsBody"></div>
+      <div class="sfoot">
+        <button id="btnSettingsDefault" type="button" class="ovbtn ghost" data-i18n="btn.default"></button>
+        <span class="sp"></span>
+        <button id="btnSettingsClose" type="button" class="ovbtn ghost" data-i18n="btn.close"></button>
+        <button id="btnSettingsSave" type="button" class="ovbtn" data-i18n="btn.save"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/climate-kma.js"></script>
+<script src="js/climate.js"></script>
+<script src="js/control.js"></script>
+<script src="js/situations.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+<script src="js/live.js"></script>
+</body>
+</html>
